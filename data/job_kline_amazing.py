@@ -2,10 +2,10 @@ import logging
 import os
 from pathlib import Path
 
-from delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_helper import AmazingSecurityType
 from data.kline.amazing.nats_producer import AmazingKlineNatsProducer
 from data.kline.kline_entity import DEFAULT_KLINE_PERIOD
-from tools.utils_remote_am import AmazingSecurityType
 
 _DEFAULT_SECURITY_TYPES = AmazingSecurityType.HS_STOCK
 _LOG_PATH = Path("_cache/am_kline_producer.log")

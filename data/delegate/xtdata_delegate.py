@@ -5,7 +5,7 @@ from typing import Any, Callable
 
 import pandas as pd
 
-from tools.utils_remote_xt import XtDividendType
+from data.delegate.xtdata_helper import XtDividendType
 
 logger = logging.getLogger(__name__)
 

@@ -8,7 +8,7 @@ Xtquant NATS 消费端 demo。
 
 用法
 ----
-    PYTHONPATH=. python demo/demo_tick_xt_consumer.py
+    PYTHONPATH=. python demo/data_demo/demo_tick_xt_consumer.py
 """
 import datetime
 import logging

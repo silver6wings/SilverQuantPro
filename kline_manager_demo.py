@@ -3,7 +3,7 @@ KlineSubscriber demo：消费 Amazing K 线 NATS 流，并按日落盘 parquet�
 
 前置条件
 --------
-- NATS 已启动，kline_data_scheduler_am.py 在推 K 线（或手动跑 demo_kline_am_producer.py）
+- NATS 已启动，kline_data_scheduler_am.py 在推 K 线（或手动跑 demo/data_demo/demo_kline_am_producer.py）
 
 用法
 ----
@@ -26,19 +26,23 @@ from framework.trading_session import AM_KLINE_TRADING_SESSION_WINDOWS
 
 _LOG_PATH = Path("_cache/kline_manager_demo.log")
 
-CODE_LIST = [
-    "000001.SZ",
-    "300001.SZ",
-    "600000.SH",
-    "688001.SH",
-    "920000.BJ",
-    "000001.SH",
-    "399001.SZ",
-    "159159.SZ",
-    "510510.SH",
-    "123268.SZ",
-    "113066.SH",
-]
+# CODE_LIST = [
+#     "000001.SZ",    # stock
+#     "300001.SZ",    # stock
+#     "600000.SH",    # stock
+#     "688001.SH",    # stock
+#     "920000.BJ",    # stock
+#     "000001.SH",    # index
+#     "399001.SZ",    # index
+#     "159159.SZ",    # etf
+#     "510510.SH",    # etf
+#     "123268.SZ",    # kzz
+#     "113066.SH",    # kzz
+# ]
+
+# 全量订阅
+from tools.utils_cache import get_prefixes_stock_codes
+CODE_LIST = get_prefixes_stock_codes({'00', '60', '30', '68'})
 
 DISPATCH_INTERVAL = 1.0
 # 每批回调最多打印几根 bar；<=0 表示打印本批全部

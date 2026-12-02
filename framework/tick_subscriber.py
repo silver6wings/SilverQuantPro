@@ -188,7 +188,7 @@ class _QuoteBatchBuffer:
 
 
 class AmazingDirectQuoteBackend:
-    """AmazingData 直连后端，包装 delegate.amazing_delegate.AmazingTickSubscriber。
+    """AmazingData 直连后端，包装 data.delegate.amazing_delegate.AmazingTickSubscriber。
 
     限制：Amazing SDK 的 SubscribeData.run() 无法在同进程内干净地 stop 后再 restart；
     stop 仅禁用 callback，底层订阅线程仍阻塞在 run()。因此不适合 TickSubscriber 的
@@ -201,7 +201,7 @@ class AmazingDirectQuoteBackend:
         self._subscriber: Any = None
 
     def subscribe_whole_quote(self, code_list: list[str], callback: BackendQuoteCallback) -> int:
-        from delegate.amazing_delegate import AmazingTickSubscriber
+        from data.delegate.amazing_delegate import AmazingTickSubscriber
 
         if not self._buffer.start(callback):
             return _SUB_FAIL

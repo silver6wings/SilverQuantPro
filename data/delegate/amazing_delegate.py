@@ -18,11 +18,11 @@ from typing import Any, Callable
 
 import AmazingData as ad
 
+from data.delegate.amazing_helper import AmazingSecurityType, am_login, am_logout, get_am_data
 from data.kline.amazing.kline_adapter import Kline, kline_to_payload
 from data.kline.kline_entity import KlinePayload
 from data.tick.amazing.tick_adapter import Snapshot, snapshot_to_tick_payload
 from data.tick.tick_quote import TickPayload
-from tools.utils_remote_am import AmazingSecurityType, am_login, am_logout, get_am_data
 
 logger = logging.getLogger(__name__)
 

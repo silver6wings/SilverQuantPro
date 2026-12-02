@@ -8,16 +8,16 @@ Xtquant NATS 生产端 demo。
 
 用法
 ----
-    PYTHONPATH=. python demo/demo_tick_xt_producer.py
+    PYTHONPATH=. python demo/data_demo/demo_tick_xt_producer.py
 
 在 main() 里改 CODE_LIST 或 SECTORS 即可自定义订阅范围。
 """
 import logging
 from pathlib import Path
 
+from data.delegate.xtdata_delegate import XtdataDelegate
+from data.delegate.xtdata_helper import XtSectorType
 from data.tick.xtquant.nats_producer import XtquantNatsProducer
-from delegate.xtdata_delegate import XtdataDelegate
-from tools.utils_remote_xt import XtSectorType
 
 _LOG_PATH = Path("_cache/demo_xt_producer.log")
 

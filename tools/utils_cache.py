@@ -1,5 +1,4 @@
 import os
-import csv
 import json
 import pickle
 import threading
@@ -67,71 +66,56 @@ class StockNames:
 CODE_NAME_CACHE_PATH = './_cache/_code_names.csv'
 
 
-def load_stock_code_and_names(retention_hours: int = 12):
-    cache_available = False
-    df = pd.DataFrame(columns=['代码', '名称', '日期'])
-
-    # 如果有缓存就先Load，然后再看是否过期
+def load_stock_code_and_names(retention_hours: int = 24):
+    cached = None
     if os.path.exists(CODE_NAME_CACHE_PATH):
-        df = pd.read_csv(CODE_NAME_CACHE_PATH, dtype={'代码': str})
-        cache_date_str = df['日期'].head(1).values[0]
-        cache_date = datetime.datetime.strptime(cache_date_str, '%Y-%m-%d')
-        curr_date = datetime.datetime.today()
-        if curr_date - cache_date < datetime.timedelta(hours=retention_hours):
-            cache_available = True
+        cached = pd.read_csv(CODE_NAME_CACHE_PATH, dtype={'代码': str})
+        age_seconds = datetime.datetime.now().timestamp() - os.path.getmtime(CODE_NAME_CACHE_PATH)
+        if len(cached) > 0 and age_seconds < retention_hours * 3600:
+            return cached
 
-    # 过期就尝试下载并缓存新的覆盖旧版本
-    if not cache_available:
-        try:
-            df = AKCache.stock_info_a_code_name()
+    try:
+        df = AKCache.stock_info_a_code_name()
+        if df is None or len(df) == 0:
+            df = AKCache.stock_zh_a_spot()  # 这个接口容易封IP，留作备用
+            if df is None or len(df) == 0:
+                raise RuntimeError('stock code name source empty')
+            df['代码'] = df['代码'].str[2:]
+        else:
             df = df.rename(columns={'code': '代码', 'name': '名称'})
 
-            if len(df) == 0:
-                df = AKCache.stock_zh_a_spot()  # 这个接口容易封IP，留作备用
-                df['代码'] = df['代码'].str[2:]
+        df = df[['代码', '名称']]
 
-            df = df[['代码', '名称']]
-
-            try:
-                etf_df = AKCache.fund_etf_spot_em()
-                etf_df = etf_df[['代码', '名称']]
-                df = pd.concat([df, etf_df])
-            except Exception as e:
-                print('Update remote ETF code and names failed! ', e)
-
-            df = df.sort_values(by='代码')
-            df['日期'] = datetime.datetime.today().strftime('%Y-%m-%d')
-
-            df.to_csv(CODE_NAME_CACHE_PATH)
+        try:
+            etf_df = AKCache.fund_etf_spot_em()
+            etf_df = etf_df[['代码', '名称']]
+            df = pd.concat([df, etf_df])
         except Exception as e:
-            print('Update remote stock code and names failed! ', e)
+            print('Update remote ETF code and names failed! ', e)
 
-    return df
+        df = df.sort_values(by='代码')
+        df['日期'] = datetime.datetime.today().strftime('%Y-%m-%d')
+        df.to_csv(CODE_NAME_CACHE_PATH, index=False)
+        return df
+    except Exception as e:
+        print('Update remote stock code and names failed! ', e)
+
+    if cached is not None and len(cached) > 0:
+        print('[代码名称] 远程更新失败，继续使用本地缓存')
+        return cached
+    return pd.DataFrame(columns=['代码', '名称', '日期'])
 
 
 def get_stock_codes_and_names() -> Dict[str, str]:
-    ans = {}
-
-    with open('./_cache/_rawdata/mktdt00.txt', 'r', encoding='utf-8', errors='replace') as r:
-        lines = r.readlines()
-        for line in lines:
-            arr = line.split('|')
-            if len(arr) > 2 and len(arr[1]) == 6:
-                ans[arr[1] + '.SH'] = arr[2]
-
-    with open('./_cache/_rawdata/sjshq.txt', 'r', encoding='utf-8', errors='replace') as r:
-        lines = r.readlines()
-        for line in lines:
-            arr = json.loads(line)
-            ans[arr['code']] = arr['name']
+    ans: Dict[str, str] = {}
 
     df = load_stock_code_and_names()
-    if df is not None:
-        df['代码'] = df['代码'].apply(lambda x: symbol_to_code(x))
-        ans.update(dict(zip(df['代码'], df['名称'])))
-    
+    if df is not None and len(df) > 0 and {'代码', '名称'} <= set(df.columns):
+        codes = df['代码'].map(symbol_to_code)
+        ans.update(dict(zip(codes, df['名称'])))
+
     for code in REPURCHASE_CODES:
-        ans[code] ='逆回购'
+        ans[code] = '逆回购'
     ans['888880.SH'] = '标准券'
     ans['131990.SZ'] = '标准券'
     return ans
@@ -351,34 +335,6 @@ def load_symbols(path: str) -> list[str]:
 def save_symbols(path: str, symbols: list[str]) -> None:
     with open(path, 'w') as w:
         w.write('\n'.join(symbols))
-
-
-# 记录成交单
-def record_deal(
-    lock: threading.Lock,
-    path: str,
-    timestamp: str,
-    code: str,
-    name: str,
-    order_type: str,
-    remark: str,
-    price: float,
-    volume: int,
-):
-    with lock:
-        if not os.path.exists(path):
-            with open(path, 'w') as w:
-                w.write(','.join(['日期', '时间', '代码', '名称', '类型', '注释', '成交价', '成交量']))
-                w.write('\n')
-
-        with open(path, 'a+', newline='') as w:
-            wf = csv.writer(w)
-            dt = datetime.datetime.fromtimestamp(int(timestamp))
-
-            wf.writerow([
-                dt.date(), dt.time(),
-                code, name, order_type, remark, price, volume
-            ])
 
 
 # ================

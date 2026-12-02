@@ -8,8 +8,8 @@ Amazing 沪深 ETF 流动性筛选：拉取近 N 个交易日日线，按成交�
 
 用法
 ----
-    PYTHONPATH=. .venv/Scripts/python demo/demo_amazing_etf_liquidity.py
-    PYTHONPATH=. .venv/Scripts/python demo/demo_amazing_etf_liquidity.py --days 10 --min-avg-amount 50000000
+    PYTHONPATH=. .venv/Scripts/python demo/data_demo/demo_amazing_etf_liquidity.py
+    PYTHONPATH=. .venv/Scripts/python demo/data_demo/demo_amazing_etf_liquidity.py --days 10 --min-avg-amount 50000000
 """
 from __future__ import annotations
 
@@ -24,9 +24,9 @@ from pathlib import Path
 import AmazingData as ad
 import pandas as pd
 
-from tools.utils_remote_am import AmazingSecurityType, am_login, am_logout, get_am_data
+from data.delegate.amazing_helper import AmazingSecurityType, am_login, am_logout, get_am_data
 
-_PROJECT_ROOT = Path(__file__).resolve().parent.parent
+_PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 _DEFAULT_OUTPUT = _PROJECT_ROOT / "_cache" / "etf_liquidity.csv"
 _DEFAULT_BATCH_SIZE = 80
 _DEFAULT_DAYS = 5

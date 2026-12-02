@@ -3,16 +3,16 @@ Amazing NATS 生产端 demo。
 
 用法
 ----
-    PYTHONPATH=. python demo/demo_tick_am_producer.py
+    PYTHONPATH=. python demo/data_demo/demo_tick_am_producer.py
 
 在 main() 里改 CODE_LIST 或 SECURITY_TYPES 即可自定义订阅范围。
 """
 import logging
 from pathlib import Path
 
+from data.delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_helper import AmazingSecurityType
 from data.tick.amazing.nats_producer import AmazingNatsProducer
-from delegate.amazing_delegate import AmazingDelegate
-from tools.utils_remote_am import AmazingSecurityType
 
 _LOG_PATH = Path("_cache/demo_producer.log")
 

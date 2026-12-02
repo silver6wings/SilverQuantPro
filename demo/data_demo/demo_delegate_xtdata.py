@@ -1,5 +1,5 @@
-from tools.utils_remote_xt import XtSectorType
-from delegate.xtdata_delegate import XtdataDelegate
+from data.delegate.xtdata_delegate import XtdataDelegate
+from data.delegate.xtdata_helper import XtSectorType
 
 
 def demo_xt_code_list():

@@ -23,10 +23,10 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
+from data.delegate.xtdata_helper import XtSectorType
 from data.nats.nats_service import find_pids_on_port, is_nats_server_pid
 from framework.trading_session import DEFAULT_TRADING_SESSION_WINDOWS, in_trading_session
-from tools.utils_remote_am import check_is_open_day
-from tools.utils_remote_xt import XtSectorType
+from tools.utils_cache import check_is_open_day
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 NATS_SCRIPT = PROJECT_ROOT / "data" / "job_nats_service.py"

@@ -3,7 +3,7 @@ Amazing K 线 NATS 生产端 demo。
 
 用法
 ----
-    PYTHONPATH=. python demo/demo_kline_am_producer.py
+    PYTHONPATH=. python demo/data_demo/demo_kline_am_producer.py
 
 在 main 上方改 KLINE_PERIOD / CODE_LIST / SECURITY_TYPES 即可。
 """
@@ -12,10 +12,10 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
+from data.delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_helper import AmazingSecurityType
 from data.kline.amazing.nats_producer import AmazingKlineNatsProducer
 from data.kline.kline_entity import KlinePayload, KlinePeriodName
-from delegate.amazing_delegate import AmazingDelegate
-from tools.utils_remote_am import AmazingSecurityType
 
 _LOG_PATH = Path("_cache/demo_kline_producer.log")
 

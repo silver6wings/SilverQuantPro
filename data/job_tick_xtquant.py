@@ -2,9 +2,9 @@ import logging
 import os
 from pathlib import Path
 
-from delegate.xtdata_delegate import XtdataDelegate
+from data.delegate.xtdata_delegate import XtdataDelegate
+from data.delegate.xtdata_helper import XtSectorType, parse_xt_sectors
 from data.tick.xtquant.nats_producer import XtquantNatsProducer
-from tools.utils_remote_xt import XtSectorType, parse_xt_sectors
 
 _DEFAULT_SECTORS = (
     XtSectorType.SZ_STOCK,

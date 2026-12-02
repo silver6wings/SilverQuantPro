@@ -1,8 +1,8 @@
 import datetime
 
+from data.delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_helper import AmazingSecurityType
 from data.tick.tick_quote import TickPayload
-from delegate.amazing_delegate import AmazingDelegate
-from tools.utils_remote_am import AmazingSecurityType
 
 
 def callback(payload: TickPayload) -> None:

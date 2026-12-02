@@ -14,7 +14,7 @@ from framework.kline_manager import DEFAULT_KLINE_HISTORY_DIR, code_parquet_path
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-DAY = 20260904
+DAY = 20261113
 CODE = "000001.SZ"
 
 

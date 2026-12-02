@@ -2,9 +2,9 @@ import logging
 import os
 from pathlib import Path
 
-from delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_delegate import AmazingDelegate
+from data.delegate.amazing_helper import AmazingSecurityType
 from data.tick.amazing.nats_producer import AmazingNatsProducer
-from tools.utils_remote_am import AmazingSecurityType
 
 _DEFAULT_SECURITY_TYPES = AmazingSecurityType.HS_STOCK
 

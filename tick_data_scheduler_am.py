@@ -23,9 +23,9 @@ import time
 from datetime import date, datetime
 from pathlib import Path
 
+from data.delegate.amazing_helper import AmazingSecurityType, check_is_open_day
 from data.nats.nats_service import find_pids_on_port, is_nats_server_pid
 from framework.trading_session import DEFAULT_TRADING_SESSION_WINDOWS, in_trading_session
-from tools.utils_remote_am import AmazingSecurityType, check_is_open_day
 
 PROJECT_ROOT = Path(__file__).resolve().parent
 NATS_SCRIPT = PROJECT_ROOT / "data" / "job_nats_service.py"

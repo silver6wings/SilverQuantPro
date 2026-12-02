@@ -13,7 +13,7 @@ from credentials import (
 from data.kline.amazing.period_config import resolve_amazing_kline_period
 from data.kline.kline_entity import DEFAULT_KLINE_PERIOD, KlinePayload, KlinePeriodName
 from data.nats.nats_producer import NatsThreadedProducer
-from delegate.amazing_delegate import AmazingDelegate, AmazingKlineSubscriber
+from data.delegate.amazing_delegate import AmazingDelegate, AmazingKlineSubscriber
 
 logger = logging.getLogger(__name__)
 

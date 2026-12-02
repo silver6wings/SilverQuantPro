@@ -6,7 +6,7 @@ import logging
 from credentials import NATS_AM_SUBJECT, NATS_BATCH_SIZE, NATS_FLUSH_INTERVAL, NATS_MAX_QUEUE_SIZE, NATS_PRODUCER_URL
 from data.nats.nats_producer import NatsThreadedProducer
 from data.tick.tick_quote import TickPayload
-from delegate.amazing_delegate import AmazingDelegate, AmazingTickSubscriber
+from data.delegate.amazing_delegate import AmazingDelegate, AmazingTickSubscriber
 
 logger = logging.getLogger(__name__)
 

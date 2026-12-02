@@ -1,7 +1,7 @@
 import datetime
 
 from data.tick.tick_quote import TickPayload
-from delegate.amazing_delegate import AmazingTickSubscriber
+from data.delegate.amazing_delegate import AmazingTickSubscriber
 
 
 def callback(payload: TickPayload) -> None:

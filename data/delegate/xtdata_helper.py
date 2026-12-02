@@ -2,7 +2,7 @@
 QMT xtdata 板块名称常量，对应 xtdata.get_stock_list_in_sector(sector_name)。
 
 名称与 QMT 客户端板块树 / xtdata.get_sector_list() 一致。
-数据访问见 delegate.xtdata_delegate.XtdataDelegate。
+数据访问见 data.delegate.xtdata_delegate.XtdataDelegate。
 """
 
 
