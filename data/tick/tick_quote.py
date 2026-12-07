@@ -17,21 +17,23 @@
 TickQuote 为 frozen + slots 的 dataclass，仅在解析/需要点号访问时使用；
 producer 热路径 build_tick_quote 直出 dict，不经过中间对象。
 
-TickSubscriber：on_quotes(hour, minute, second, quotes) 交付 TickQuoteDict batch；
-record 时拍平为 today_ticks 行，列下标见 TickCol（TIMESTAMP=int ms）；
-parquet 落盘 local/time → HH:MM:SS 字符串。
+TickManager.on_quotes(hour, minute, second, quotes) 交付 TickQuoteDict batch；
+record 时拍平写入 array('d')（一行 TICK_ROW_WIDTH 个 float64，下标见 TickCol）；
+TickManager.today_ticks() 再展开成 list。parquet 落盘 local/time → HH:MM:SS 字符串。
 """
 
 from __future__ import annotations
 
+import array
 from dataclasses import dataclass
 from datetime import date, datetime
 from enum import IntEnum
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
-from framework.time_util import now_ms
+from tools.utils_time import now_ms
 
 # ---------------------------------------------------------------------------
 # 类型别名
@@ -131,35 +133,49 @@ class TickCol(IntEnum):
     BID_VOL_5 = 28
 
 
-TICK_STORE_COLUMNS: tuple[str, ...] = (
-    "local",
-    "time",          # 对应 TickCol.TIMESTAMP；落盘为 HH:MM:SS
-    "lastClose",
-    "open",
-    "high",
-    "low",
-    "lastPrice",
-    "volume",
-    "amount",
-    *(f"askPrice{i}" for i in range(1, 6)),
-    *(f"askVol{i}" for i in range(1, 6)),
-    *(f"bidPrice{i}" for i in range(1, 6)),
-    *(f"bidVol{i}" for i in range(1, 6)),
+# (parquet 列名, quote 字段；local 无 quote 字段, 是否按整数读写)
+# 下标与 TickCol 一致。盘口是 ask 价 / bid 价 / ask 量 / bid 量，不要按档交错。
+_STORE_SPEC: tuple[tuple[str, str, bool], ...] = (
+    ("local", "", True),
+    ("time", "timestamp", True),
+    ("lastClose", "lastClose", False),
+    ("open", "open", False),
+    ("high", "high", False),
+    ("low", "low", False),
+    ("lastPrice", "lastPrice", False),
+    ("volume", "volume", True),
+    ("amount", "amount", False),
+    *(
+        (f"askPrice{index}", f"askPrice{index}", False)
+        for index in range(1, 6)
+    ),
+    *(
+        (f"bidPrice{index}", f"bidPrice{index}", False)
+        for index in range(1, 6)
+    ),
+    *(
+        (f"askVol{index}", f"askVol{index}", True)
+        for index in range(1, 6)
+    ),
+    *(
+        (f"bidVol{index}", f"bidVol{index}", True)
+        for index in range(1, 6)
+    ),
 )
 
+TICK_STORE_COLUMNS: tuple[str, ...] = tuple(column for column, _, _ in _STORE_SPEC)
+_QUOTE_FIELDS: tuple[str, ...] = tuple(field for _, field, _ in _STORE_SPEC)
+_INT_COL_INDEXES: frozenset[int] = frozenset(
+    index for index, (_, _, is_int) in enumerate(_STORE_SPEC) if is_int
+)
+TICK_STORE_INT_COLUMNS: tuple[str, ...] = tuple(
+    column for column, _, is_int in _STORE_SPEC if is_int and column not in ("local", "time")
+)
+TICK_ROW_WIDTH: int = len(_STORE_SPEC)
 TICK_STORE_TIME_COLUMNS: tuple[str, ...] = ("local", "time")
-_TICK_STORE_TIME_INDEXES: tuple[int, int] = (TickCol.LOCAL, TickCol.TIMESTAMP)
 
-_BOOK_LEVEL_FIELDS: tuple[str, ...] = tuple(
-    field
-    for index in range(1, 6)
-    for field in (
-        f"askPrice{index}",
-        f"askVol{index}",
-        f"bidPrice{index}",
-        f"bidVol{index}",
-    )
-)
+if TICK_ROW_WIDTH != len(TickCol) or [member.value for member in TickCol] != list(range(TICK_ROW_WIDTH)):
+    raise RuntimeError("TickCol and _STORE_SPEC are out of sync")
 
 # ---------------------------------------------------------------------------
 # TickQuoteDict 构建
@@ -499,21 +515,56 @@ def resolve_tick_quote(quote: Any) -> TickQuoteDict | None:
     return quote_to_tick_payload(quote)
 
 
+def new_tick_buffer() -> array.array:
+    """当日单 code 的紧凑 tick 缓冲，元素为 float64，每 TICK_ROW_WIDTH 个为一行。"""
+    return array.array("d")
+
+
 def quote_to_store_row(quote: TickQuoteDict, local_ms: int) -> TickStoreRow:
-    """TickQuoteDict → today_ticks 拍平数值行（无 extra）。"""
-    row: TickStoreRow = [
-        local_ms,
-        int(quote.get("timestamp", 0)),
-        quote.get("lastClose", 0),
-        quote.get("open", 0),
-        quote.get("high", 0),
-        quote.get("low", 0),
-        quote.get("lastPrice", 0),
-        quote.get("volume", 0),
-        quote.get("amount", 0),
-    ]
-    row.extend(quote.get(field, 0) for field in _BOOK_LEVEL_FIELDS)
+    """TickQuoteDict → 拍平数值行（无 extra），列序与 TickCol 一致。"""
+    row: TickStoreRow = []
+    for field in _QUOTE_FIELDS:
+        if not field:
+            row.append(local_ms)
+        elif field == "timestamp":
+            row.append(int(quote.get(field, 0) or 0))
+        else:
+            row.append(quote.get(field, 0) or 0)
     return row
+
+
+def append_tick_quote(buf: array.array, quote: TickQuoteDict, local_ms: int) -> bool:
+    """追加一行。与上一行交易所时间及行情字段都相同则跳过（忽略 local）。"""
+    row = quote_to_store_row(quote, local_ms)
+    width = TICK_ROW_WIDTH
+    start = len(buf) - width
+    if start >= 0:
+        duplicate = True
+        for index in range(TickCol.TIMESTAMP, width):
+            if buf[start + index] != float(row[index]):
+                duplicate = False
+                break
+        if duplicate:
+            return False
+    buf.extend(float(value) for value in row)
+    return True
+
+
+def tick_buffer_to_rows(buf: array.array) -> list[list[Any]]:
+    """紧凑缓冲 → today_ticks 行。时间、量还原为 int，价格保持 float。"""
+    width = TICK_ROW_WIDTH
+    total = len(buf)
+    if total <= 0:
+        return []
+    int_cols = _INT_COL_INDEXES
+    rows: list[list[Any]] = []
+    for base in range(0, total - width + 1, width):
+        row: list[Any] = []
+        for index in range(width):
+            value = buf[base + index]
+            row.append(int(value) if index in int_cols else value)
+        rows.append(row)
+    return rows
 
 
 def quotes_to_store_payload(
@@ -533,39 +584,58 @@ def quotes_to_store_payload(
     return payload
 
 
-def copy_tick_rows(rows: list[list[Any]]) -> list[list[Any]]:
-    return [row.copy() if isinstance(row, list) else row for row in rows]
-
-
 # ---------------------------------------------------------------------------
 # store 行 ↔ parquet
 # ---------------------------------------------------------------------------
 
 
-def rows_to_dataframe(rows: list[list[Any]]) -> pd.DataFrame:
-    return pd.DataFrame(rows, columns=list(TICK_STORE_COLUMNS))
+def rows_to_tick_buffer(rows: list[list[Any]]) -> array.array:
+    buf = new_tick_buffer()
+    for row in rows:
+        buf.extend(float(value) for value in row)
+    return buf
 
 
-def rows_to_parquet_dataframe(rows: list[list[Any]]) -> pd.DataFrame:
-    frame = rows_to_dataframe(rows)
+def tick_buffer_to_parquet_dataframe(buf: array.array) -> pd.DataFrame:
+    width = TICK_ROW_WIDTH
+    count = len(buf) // width
+    frame = pd.DataFrame(columns=list(TICK_STORE_COLUMNS))
+    if count <= 0:
+        return frame
+    raw = np.frombuffer(buf, dtype=np.float64, count=count * width).reshape(count, width).copy()
+    frame = pd.DataFrame(raw, columns=list(TICK_STORE_COLUMNS))
     for column in TICK_STORE_TIME_COLUMNS:
         values = frame[column].to_numpy(dtype="int64", copy=False)
         frame[column] = [timestamp_ms_to_hms(int(value)) for value in values]
+    for column in TICK_STORE_INT_COLUMNS:
+        frame[column] = frame[column].round().astype("int64")
     return frame
 
 
-def parquet_dataframe_to_rows(frame: pd.DataFrame, day: int) -> list[list[Any]]:
+def rows_to_parquet_dataframe(rows: list[list[Any]]) -> pd.DataFrame:
+    return tick_buffer_to_parquet_dataframe(rows_to_tick_buffer(rows))
+
+
+def parquet_dataframe_to_buffer(frame: pd.DataFrame, day: int) -> array.array:
+    if frame.empty:
+        return new_tick_buffer()
     ordered = frame.reindex(columns=list(TICK_STORE_COLUMNS))
     year, month, d = day // 10000, (day // 100) % 100, day % 100
     base_ts = int(datetime(year, month, d).timestamp())
+    numeric = ordered.copy()
     for column in TICK_STORE_TIME_COLUMNS:
-        parts = ordered[column].astype(str).str.split(":", expand=True)
-        hours = parts[0].astype(int)
-        minutes = parts[1].astype(int)
-        seconds = parts[2].astype(int) if parts.shape[1] > 2 else 0
-        ordered[column] = (base_ts + hours * 3600 + minutes * 60 + seconds) * 1000
-    rows = ordered.values.tolist()
-    for row in rows:
-        for index in _TICK_STORE_TIME_INDEXES:
-            row[index] = int(row[index])
-    return rows
+        parts = numeric[column].astype(str).str.split(":", expand=True)
+        # Windows 上 pandas astype(int) 是 int32，毫秒时间戳会溢出。
+        hours = parts[0].to_numpy(dtype=np.int64)
+        minutes = parts[1].to_numpy(dtype=np.int64)
+        seconds = parts[2].to_numpy(dtype=np.int64) if parts.shape[1] > 2 else np.int64(0)
+        millis = (np.int64(base_ts) + hours * 3600 + minutes * 60 + seconds) * 1000
+        numeric[column] = millis.astype(np.float64)
+    raw = np.ascontiguousarray(numeric.to_numpy(dtype=np.float64))
+    buf = new_tick_buffer()
+    buf.frombytes(raw.tobytes())
+    return buf
+
+
+def parquet_dataframe_to_rows(frame: pd.DataFrame, day: int) -> list[list[Any]]:
+    return tick_buffer_to_rows(parquet_dataframe_to_buffer(frame, day))

@@ -44,3 +44,8 @@ DING_URL = "https://oapi.dingtalk.com/robot/send?access_token=******************
 # FEISHU_URL: 飞书机器人 WebHook 地址，签名放在请求体里，不拼到地址上
 FEISHU_SECRET = "**********************"
 FEISHU_URL = "https://open.feishu.cn/open-apis/bot/v2/hook/********-****-****-****-************"
+
+# ================================ TUSHARE ================================
+TUSHARE_TOKEN = [
+    ["****************************", "***************"],
+]

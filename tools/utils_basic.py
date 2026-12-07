@@ -507,8 +507,8 @@ def convert_daily_to_monthly(df: pd.DataFrame) -> pd.DataFrame:
     data = data.set_index('dt')  # 用datetime索引进行月份分组
 
     # 2. 按自然月分组（1月1日-1月最后一天，2月1日-2月最后一天...）
-    # 频率'M'表示按月分组，默认按自然月划分
-    monthly_groups = data.resample('M')
+    # ME 是月末频率，按自然月划分
+    monthly_groups = data.resample('ME')
 
     # 3. 聚合规则：与周线逻辑一致，仅周期改为月
     monthly_data = monthly_groups.agg({

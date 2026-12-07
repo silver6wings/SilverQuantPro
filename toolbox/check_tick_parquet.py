@@ -23,11 +23,11 @@ from pathlib import Path
 
 import pandas as pd
 
-from framework.tick_manager import DEFAULT_TICK_HISTORY_DIR
+from framework.real_time.tick_manager import DEFAULT_TICK_HISTORY_DIR
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-DAY = 20261110
+DAY = 20261202
 CHECK_DEMO_CODES = True
 MAX_GAP_SECONDS = 60  # 相邻 tick 在此间隔内视为连续，超出部分计入缺口时长
 MAX_GAP_RATIO = 0.1   # 单时段缺口时长占比超过此值则异常

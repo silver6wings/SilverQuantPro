@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from framework.kline_manager import DEFAULT_KLINE_HISTORY_DIR
+from framework.real_time.kline_manager import DEFAULT_KLINE_HISTORY_DIR
 
 _PROJECT_ROOT = Path(__file__).resolve().parent.parent
 

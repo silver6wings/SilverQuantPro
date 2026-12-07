@@ -23,8 +23,8 @@ quote 字段为统一 tick 格式（见 data.tick.tick_quote，adapter 见 data.
    - 若某个 interval 内没有收到匹配的 tick，跳过 callback，不会传入空 dict。
 
 5. callback 串行
-   - 上一轮 callback 未完成时跳过本轮 dispatch（新 tick 仍写入 buffer）。
-   - callback 结束后若 buffer 非空，立即补 dispatch，减少积压。
+   - 上一轮 callback 未完成时跳过本轮 dispatch（新 tick 仍写入 buffer，同 code 覆盖）。
+   - 每个 interval 最多 dispatch 一次，callback 结束后不立刻再刷。
 
 用法示例
 --------
@@ -54,7 +54,7 @@ from nats.aio.msg import Msg
 
 from credentials import NATS_AM_SUBJECT, NATS_CONSUMER_URL
 from data.tick.tick_quote import QuoteDispatchBatch, is_tick_quote
-from framework.time_util import now_ms
+from tools.utils_time import now_ms
 
 logger = logging.getLogger(__name__)
 
@@ -221,12 +221,7 @@ class AmazingNatsConsumer:
                 subscribed = self._callback is not None
 
             if subscribed:
-                await self._dispatch_pending()
-
-    async def _dispatch_pending(self) -> None:
-        while True:
-            if not await self._dispatch_once():
-                return
+                await self._dispatch_once()
 
     async def _dispatch_once(self) -> bool:
         """dispatch 一批；若 callback 忙或 buffer 空则返回 False。"""

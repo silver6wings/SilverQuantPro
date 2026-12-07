@@ -1,5 +1,8 @@
+apscheduler==3.11.3
 akshare>=1.18.88
 nats-py==2.15.0
+fastparquet==2026.9.0
 gmtrade==3.0.6
 pandas==2.3.3
+pyarrow==25.0.1
 xtquant>=250516.1.1

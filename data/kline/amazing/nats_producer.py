@@ -2,6 +2,7 @@
 生产方订阅 K 线，通过 NATS 推送统一 kline 格式。
 """
 import logging
+import time
 
 from credentials import (
     NATS_AM_KLINE_SUBJECT,
@@ -18,7 +19,7 @@ from data.delegate.amazing_delegate import AmazingDelegate, AmazingKlineSubscrib
 logger = logging.getLogger(__name__)
 
 _DEFAULT_CODE_LIST = ["000001.SZ", "600000.SH"]
-_DEFAULT_PUSH_STATS_LOG_STEP = 5000
+_DEFAULT_PUSH_STATS_LOG_INTERVAL = 60.0
 
 
 class AmazingKlineNatsProducer:
@@ -29,7 +30,7 @@ class AmazingKlineNatsProducer:
         batch_size: int = NATS_BATCH_SIZE,
         flush_interval: float = NATS_FLUSH_INTERVAL,
         max_queue_size: int = NATS_MAX_QUEUE_SIZE,
-        push_stats_log_step: int = _DEFAULT_PUSH_STATS_LOG_STEP,
+        push_stats_log_interval: float = _DEFAULT_PUSH_STATS_LOG_INTERVAL,
         period_name: str | KlinePeriodName = DEFAULT_KLINE_PERIOD,
     ) -> None:
         self.period_seconds, self._amazing_period = resolve_amazing_kline_period(period_name)
@@ -41,10 +42,12 @@ class AmazingKlineNatsProducer:
             max_queue_size=max_queue_size,
         )
         self.amazing_subscriber: AmazingKlineSubscriber | None = None
-        self.push_stats_log_step = push_stats_log_step
+        self.push_stats_log_interval = push_stats_log_interval
         self.pushed_count = 0
         self.dropped_count = 0
-        self._push_stats_log_milestone = 0
+        self._last_push_stats_log_at = time.monotonic()
+        self._logged_pushed_count = 0
+        self._logged_dropped_count = 0
         self.code_list: list[str] = list(_DEFAULT_CODE_LIST)
         self._running = False
 
@@ -75,6 +78,7 @@ class AmazingKlineNatsProducer:
 
         self.nats_producer.start()
         self.amazing_subscriber.start_sub(callback=self.on_kline)
+        self._last_push_stats_log_at = time.monotonic()
         self._running = True
 
     def stop(self) -> None:
@@ -113,12 +117,18 @@ class AmazingKlineNatsProducer:
         if not total_count:
             return
 
-        milestone = total_count // self.push_stats_log_step
-        if final:
-            if total_count > self._push_stats_log_milestone * self.push_stats_log_step:
-                logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
+        unchanged = (
+            self.pushed_count == self._logged_pushed_count
+            and self.dropped_count == self._logged_dropped_count
+        )
+        if unchanged:
             return
 
-        if milestone > self._push_stats_log_milestone:
-            self._push_stats_log_milestone = milestone
-            logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
+        now = time.monotonic()
+        if not final and now - self._last_push_stats_log_at < self.push_stats_log_interval:
+            return
+
+        self._last_push_stats_log_at = now
+        self._logged_pushed_count = self.pushed_count
+        self._logged_dropped_count = self.dropped_count
+        logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
