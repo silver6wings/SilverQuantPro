@@ -45,14 +45,14 @@ def test_order_and_deal_logs_append_csv(tmp_path):
     record_order(lock, str(order_path), moment, "600000.SH", "浦发银行", "限买委托", "买入", 8, 200)
     record_deal(lock, str(deal_path), moment.timestamp(), "000001.SZ", "平安银行", "买入成交", "成交", 10.1, 100)
 
-    with order_path.open(newline="") as handle:
+    with order_path.open(newline="", encoding="gbk") as handle:
         rows = list(csv.reader(handle))
     assert rows[0] == ORDER_HEADER
     assert rows[1][2:8] == ["000001.SZ", "平安银行", "市买委托", "买入", "10.126", "100"]
     assert rows[2][2] == "600000.SH"
     assert len(rows) == 3
 
-    with deal_path.open(newline="") as handle:
+    with deal_path.open(newline="", encoding="gbk") as handle:
         deal_rows = list(csv.reader(handle))
     assert deal_rows[0] == DEAL_HEADER
     assert deal_rows[1][2] == "000001.SZ"
