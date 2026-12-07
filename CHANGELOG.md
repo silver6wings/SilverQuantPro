@@ -2,6 +2,20 @@
 
 所有关于本项目的显著变更都将记录在本文件中
 
+## [ 0.0.5 ] 2026-12-08
+
+### 添加
+
+- framework 添加 调度器 Scheduler、任务 Task、上下文 Context
+- framework 添加 日线历史 daily_history
+- pytest 测试，覆盖数据、框架、交易、网关与工具
+
+### 修改
+
+- Tick / K 线管理归入 framework/real_time
+- 交易时段与开市判断收到 trading_session
+- 使用新 framework 设计重构 manager_demo 
+
 ## [ 0.0.4 ] 2026-12-02
 
 ### 添加
