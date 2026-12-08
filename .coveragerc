@@ -1,0 +1,6 @@
+[run]
+omit =
+    */seller_my_components.py
+    */seller_my_groups.py
+    */utils_remote_ts.py
+    */utils_factor.py

@@ -19,7 +19,7 @@ from nats.aio.msg import Msg
 
 from credentials import NATS_AM_KLINE_SUBJECT, NATS_CONSUMER_URL
 from data.kline.kline_entity import KlineBarDispatch, KlineDispatchBatch, is_kline_bar
-from framework.time_util import now_ms
+from tools.utils_time import now_ms
 
 logger = logging.getLogger(__name__)
 

@@ -25,7 +25,7 @@ from data.tick.xtquant.tick_adapter import quote_to_tick_payload
 logger = logging.getLogger(__name__)
 
 _DEFAULT_CODE_LIST = ["000001.SZ", "600000.SH"]
-_DEFAULT_PUSH_STATS_LOG_STEP = 5000
+_DEFAULT_PUSH_STATS_LOG_INTERVAL = 60.0
 
 
 class XtquantNatsProducer:
@@ -37,7 +37,7 @@ class XtquantNatsProducer:
         flush_interval: float = NATS_FLUSH_INTERVAL,
         max_queue_size: int = NATS_MAX_QUEUE_SIZE,
         quotes_per_message: int = NATS_XT_QUOTES_PER_MESSAGE,
-        push_stats_log_step: int = _DEFAULT_PUSH_STATS_LOG_STEP,
+        push_stats_log_interval: float = _DEFAULT_PUSH_STATS_LOG_INTERVAL,
     ) -> None:
         self.nats_producer = NatsThreadedProducer(
             nats_url=nats_url,
@@ -47,11 +47,13 @@ class XtquantNatsProducer:
             max_queue_size=max_queue_size,
         )
         self.quotes_per_message = quotes_per_message
-        self.push_stats_log_step = push_stats_log_step
+        self.push_stats_log_interval = push_stats_log_interval
         self.sub_sequence: int | None = None
         self.pushed_count = 0
         self.dropped_count = 0
-        self._push_stats_log_milestone = 0
+        self._last_push_stats_log_at = time.monotonic()
+        self._logged_pushed_count = 0
+        self._logged_dropped_count = 0
         self.code_list: list[str] = list(_DEFAULT_CODE_LIST)
         self._running = False
 
@@ -72,6 +74,7 @@ class XtquantNatsProducer:
         xtdata.enable_hello = False
         self.nats_producer.start()
         self.sub_sequence = xtdata.subscribe_whole_quote(self.code_list, callback=self.on_quotes)
+        self._last_push_stats_log_at = time.monotonic()
         self._running = True
         logger.info("xt subscribe_whole_quote sequence=%s", self.sub_sequence)
 
@@ -130,15 +133,21 @@ class XtquantNatsProducer:
         if not total_count:
             return
 
-        milestone = total_count // self.push_stats_log_step
-        if final:
-            if total_count > self._push_stats_log_milestone * self.push_stats_log_step:
-                logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
+        unchanged = (
+            self.pushed_count == self._logged_pushed_count
+            and self.dropped_count == self._logged_dropped_count
+        )
+        if unchanged:
             return
 
-        if milestone > self._push_stats_log_milestone:
-            self._push_stats_log_milestone = milestone
-            logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
+        now = time.monotonic()
+        if not final and now - self._last_push_stats_log_at < self.push_stats_log_interval:
+            return
+
+        self._last_push_stats_log_at = now
+        self._logged_pushed_count = self.pushed_count
+        self._logged_dropped_count = self.dropped_count
+        logger.info("nats pushed=%d, dropped=%d", self.pushed_count, self.dropped_count)
 
     def _push_batch(self, batch: TickPayload) -> None:
         if self.nats_producer.push(batch):

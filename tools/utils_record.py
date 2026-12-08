@@ -31,7 +31,8 @@ def _append_row(
     dt = _parse_time(order_time)
     with lock:
         new_file = not os.path.exists(path)
-        with open(path, 'a+', newline='') as w:
+        # 表头和名称是中文。不写 encoding 时会用系统代码页，GitHub 的 Windows 是 cp1252，写不了。
+        with open(path, 'a+', newline='', encoding='gbk') as w:
             if new_file:
                 w.write(','.join(header))
                 w.write('\n')
